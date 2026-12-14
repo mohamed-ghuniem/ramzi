@@ -71,13 +71,15 @@ jobs:
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -accel on -no-metrics -camera-back none \
             > ci-out/emulator.log 2>&1 &
-          echo "emulator pid $!"
+          EPID=$!
+          echo "emulator pid $EPID"
 
           adb start-server
-          adb wait-for-device || true
+          timeout 180 adb wait-for-device || true
 
           BOOTED=0
           for i in $(seq 1 90); do
+            if ! kill -0 "$EPID" 2>/dev/null; then echo "EMULATOR_PROCESS_EXITED"; break; fi
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then BOOTED=1; break; fi
             sleep 5
           done
