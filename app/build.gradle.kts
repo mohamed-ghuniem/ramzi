@@ -87,14 +87,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = false }
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
-        }
-    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     packaging { resources.excludes += setOf("META-INF/*.kotlin_module") }
 }
@@ -116,9 +108,6 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
 
-    /* مؤقتًا: الكود مش بيستخدمها (الإعدادات على SharedPreferences)، بس سحبها
-       بيكسر حل الاعتماديات أوفلاين. بتتشال لما المستودع المحلي يشتغل. */
-    implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
