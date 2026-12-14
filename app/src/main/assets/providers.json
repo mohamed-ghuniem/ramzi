@@ -1,0 +1,14 @@
+{
+  "autoChain": ["kilo", "freeai", "pollinations", "llm7", "horde"],
+  "keyProviders": ["groq", "cohere"],
+  "providers": [
+    { "id": "kilo", "name": "Kilo", "kind": "openai", "url": "https://api.kilo.ai/api/gateway/chat/completions", "model": "nvidia/nemotron-3-ultra-550b-a55b:free", "timeout": 6000, "good": "Nemotron 550B — قوي وسريع، من غير مفتاح" },
+    { "id": "freeai", "name": "Free.ai", "kind": "openai", "url": "https://api.free.ai/v1/chat/completions", "model": "qwen3-8b", "timeout": 30000, "good": "Qwen3 على free.ai — بديل سريع من غير مفتاح" },
+    { "id": "pollinations", "name": "Pollinations", "kind": "openai", "url": "https://text.pollinations.ai/openai", "model": "openai-fast", "timeout": 20000, "good": "GPT-6 Luna — أحسن عربي وأسرع رد، من غير مفتاح" },
+    { "id": "llm7", "name": "LLM7", "kind": "openai", "url": "https://api.llm7.io/v1/chat/completions", "model": "gpt-oss:20b", "timeout": 14000, "auth": "Bearer unused", "good": "gpt-oss:20b — بديل سريع، حصته المجانية بتخلص بسرعة" },
+    { "id": "horde", "name": "AI Horde", "kind": "horde", "url": "https://aihorde.net/api/v2", "model": "Qwen3.8", "timeout": 95000, "good": "Qwen3.8 — أحسن عربي على Horde، بس أبطأ" },
+    { "id": "groq", "name": "Groq", "kind": "openai", "url": "https://api.groq.com/openai/v1/chat/completions", "model": "allam-2-7b", "timeout": 14000, "keyName": "groq", "good": "Groq — موديلات مجانية بمفتاح، allam عربي مخصوص" },
+    { "id": "cohere", "name": "Cohere", "kind": "cohere", "url": "https://api.cohere.com/v2/chat", "model": "command-r-plus-08-2024", "timeout": 14000, "keyName": "cohere", "good": "ردود عربية منظمة، محتاج مفتاحك إنت" },
+    { "id": "nvidia", "name": "NVIDIA", "kind": "openai", "url": "https://integrate.api.nvidia.com/v1/chat/completions", "model": "meta/llama-3.3-70b-instruct", "timeout": 14000, "keyName": "nvidia", "dead": true, "good": "مش بينفع من صفحة ويب: NVIDIA مش بيسمح للمتصفح يتصل بيه" }
+  ]
+}

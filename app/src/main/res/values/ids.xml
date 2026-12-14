@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="save" type="id" />
+    <item name="status" type="id" />
+    <item name="plugins_note" type="id" />
+    <item name="textsize" type="id" />
+    <item name="samples" type="id" />
+</resources>

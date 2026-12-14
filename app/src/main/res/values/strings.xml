@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">رمزي</string>
+    <string name="tab_home">الرئيسية</string>
+    <string name="tab_chat">المحادثة</string>
+    <string name="tab_receipts">الفواتير</string>
+    <string name="tab_day">يومي</string>
+    <string name="tab_khallasni">خلصني</string>
+    <string name="tab_reminders">التذكيرات</string>
+    <string name="tab_settings">الإعدادات</string>
+</resources>

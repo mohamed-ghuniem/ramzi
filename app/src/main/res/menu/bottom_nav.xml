@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_home" android:title="@string/tab_home" android:icon="@drawable/ic_ramzi_home_24" />
+    <item android:id="@+id/nav_chat" android:title="@string/tab_chat" android:icon="@drawable/ic_ramzi_chat_24" />
+    <item android:id="@+id/nav_day" android:title="@string/tab_day" android:icon="@drawable/ic_ramzi_calendar_24" />
+    <item android:id="@+id/nav_khallasni" android:title="@string/tab_khallasni" android:icon="@drawable/ic_ramzi_done_24" />
+    <item android:id="@+id/nav_reminders" android:title="@string/tab_reminders" android:icon="@drawable/ic_ramzi_template_24" />
+    <item android:id="@+id/nav_settings" android:title="@string/tab_settings" android:icon="@drawable/ic_ramzi_settings_24" />
+</menu>

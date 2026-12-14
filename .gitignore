@@ -1,0 +1,23 @@
+# مخرجات البناء — مش بتتحفظ في جيت
+.gradle/
+build/
+*.apk
+*.aab
+*.ap_
+captures/
+out/
+
+# ملفات الجهاز نفسه
+local.properties
+.kotlin/
+.idea/
+*.iml
+.DS_Store
+
+# مفاتيح التوقيع — عمرها ما تدخل المستودع
+*.jks
+*.keystore
+*.p12
+*.pem
+keys/
+signing.properties

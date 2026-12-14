@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.Masaad" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/gold</item>
+        <item name="colorOnPrimary">#201A0B</item>
+        <item name="colorSecondary">@color/gold</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+        <item name="android:fontFamily">@font/plex_regular</item>
+        <item name="fontFamily">@font/plex_regular</item>
+    </style>
+
+    <style name="Theme.Masaad.Light" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/gold_dark</item>
+        <item name="colorSecondary">@color/gold_dark</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:textColorPrimary">@color/text_light</item>
+        <item name="android:textColorSecondary">@color/textDim_light</item>
+        <item name="android:fontFamily">@font/plex_regular</item>
+        <item name="fontFamily">@font/plex_regular</item>
+    </style>
+
+    <!-- Arabic type scale on IBM Plex Sans Arabic, four real weights, line heights set for Arabic -->
+    <style name="TDisplay">
+        <item name="android:fontFamily">@font/naskh_arabic_regular</item>
+        <item name="android:textSize">44sp</item>
+        <item name="android:lineSpacingMultiplier">1.16</item>
+        <item name="android:textColor">@color/text</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="TTitle1">
+        <item name="android:fontFamily">@font/naskh_arabic_regular</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:lineSpacingMultiplier">1.28</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="TTitle2">
+        <item name="android:fontFamily">@font/plex_semibold</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="TBody">
+        <item name="android:fontFamily">@font/plex_regular</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingExtra">7dp</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="TCaption">
+        <item name="android:fontFamily">@font/plex_regular</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+        <item name="android:textColor">@color/text_dim</item>
+    </style>
+    <style name="TOverline">
+        <item name="android:fontFamily">@font/plex_semibold</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textColor">@color/text_dim</item>
+    </style>
+    <style name="TRowLabel">
+        <item name="android:fontFamily">@font/plex_regular</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/text_dim</item>
+    </style>
+    <style name="TRowValue">
+        <item name="android:fontFamily">@font/plex_semibold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="Divider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:background">@drawable/divider_fade</item>
+    </style>
+    <style name="Card">
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+    </style>
+    <style name="CardTitle">
+        <item name="android:textColor">@color/text_dim</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="CardValue">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <!-- حوارات التطبيق: نفس لون السطح والنص، مش أبيض Material -->
+    <style name="RamziDialog" parent="Theme.Material3.Dark.Dialog.Alert">
+        <item name="colorPrimary">@color/gold</item>
+        <item name="colorSecondary">@color/gold</item>
+        <item name="colorAccent">@color/gold</item>
+        <item name="colorControlActivated">@color/gold</item>
+        <item name="colorControlHighlight">@color/gold_soft</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+        <item name="android:background">@color/surface</item>
+        <item name="android:fontFamily">@font/plex_regular</item>
+    </style>
+</resources>

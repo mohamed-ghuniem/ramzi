@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ramzi icon family: 24dp grid, 1.75dp stroke, round caps and joins.
+     Original artwork. Tint at the use site; do not recolour here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10.22,5.13 L10.15,3.29 L13.85,3.29 L13.78,5.13 L17.06,7.02 L18.61,6.04 L20.46,9.25 L18.84,10.1 L18.84,13.9 L20.46,14.75 L18.61,17.96 L17.06,16.98 L13.78,18.87 L13.85,20.71 L10.15,20.71 L10.22,18.87 L6.94,16.98 L5.39,17.96 L3.54,14.75 L5.16,13.9 L5.16,10.1 L3.54,9.25 L5.39,6.04 L6.94,7.02 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M8.6,12 A3.4,3.4 0 0 1 15.4,12 A3.4,3.4 0 0 1 8.6,12 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

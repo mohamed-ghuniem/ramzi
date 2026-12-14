@@ -1,0 +1,97 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-run:
+    name: بناء وتشغيل على محاكي أندرويد ١٦
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform 36 and build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: List what was built
+        run: find app/build/outputs/apk -name '*.apk' -printf '%p %s bytes\n'
+
+      - name: Install, launch, screenshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            mkdir -p ci-out
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+
+            PKG=eg.masaad.app.debug
+            APK=""
+            for f in $(ls app/build/outputs/apk/debug/*.apk 2>/dev/null); do
+              echo "trying $f"
+              if adb install -r -t "$f"; then APK="$f"; break; fi
+            done
+            if [ -z "$APK" ]; then
+              echo "NO_APK_INSTALLED"
+              adb logcat -d > ci-out/logcat.txt || true
+              exit 1
+            fi
+            echo "INSTALLED=$APK"
+
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
+            sleep 25
+
+            adb exec-out screencap -p > ci-out/screenshot.png
+            adb logcat -d > ci-out/logcat.txt || true
+            adb shell dumpsys activity activities > ci-out/activities.txt || true
+
+            PID=$(adb shell pidof "$PKG" | tr -d '\r')
+            echo "PID=$PID"
+            if [ -z "$PID" ]; then
+              echo "APP_NOT_RUNNING"
+              grep -n -A 40 -E "FATAL EXCEPTION|AndroidRuntime" ci-out/logcat.txt || true
+              exit 1
+            fi
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramzi-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+      - name: Upload screenshot and logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramzi-launch-proof
+          path: ci-out/
+          if-no-files-found: warn
