@@ -46,12 +46,17 @@ jobs:
       - name: List what was built
         run: find app/build/outputs/apk -name '*.apk' -printf '%p %s bytes\n'
 
-      - name: KVM check
+      - name: Enable KVM group perms
         run: |
           set -x
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chmod 666 /dev/kvm || true
           ls -l /dev/kvm || echo "NO_DEV_KVM"
           id
-          sudo chmod 666 /dev/kvm || true
+          groups
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
 
       - name: Boot emulator, install, launch, screenshot
