@@ -34,7 +34,7 @@ jobs:
           fi
           test -n "$SDKM"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator"
           ls "$ANDROID_HOME/platforms"
 
       - name: Gradle version
@@ -46,6 +46,8 @@ jobs:
       - name: List what was built
         run: find app/build/outputs/apk -name '*.apk' -printf '%p %s bytes\n'
 
+      # رنرز جيتهاب فيها /dev/kvm، بس المستخدم اللي بيشغّل الـjob مش دايمًا بيوصله.
+      # القاعدة دي بتخلي الجهاز 0666 قبل ما المحاكي يقلع.
       - name: Enable KVM group perms
         run: |
           set -x
@@ -55,66 +57,45 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           sudo chmod 666 /dev/kvm || true
           ls -l /dev/kvm || echo "NO_DEV_KVM"
-          id
-          groups
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
 
       - name: Boot emulator, install, launch, screenshot
-        run: |
-          set -x
-          mkdir -p ci-out
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            mkdir -p ci-out
+            adb shell getprop ro.build.version.sdk || true
+            adb shell input keyevent 82 || true
 
-          AVDM=$(command -v avdmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | head -1)
-          echo no | "$AVDM" create avd -n test -k "system-images;android-36;google_apis;x86_64" --force || true
+            PKG=eg.masaad.app.debug
+            APK=""
+            for f in $(ls app/build/outputs/apk/debug/*.apk 2>/dev/null); do
+              echo "trying $f"
+              if adb install -r -t "$f"; then APK="$f"; break; fi
+            done
+            if [ -z "$APK" ]; then echo "NO_APK_INSTALLED"; exit 1; fi
+            echo "INSTALLED=$APK"
 
-          nohup emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -accel on -no-metrics -camera-back none \
-            > ci-out/emulator.log 2>&1 &
-          EPID=$!
-          echo "emulator pid $EPID"
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
+            sleep 25
 
-          adb start-server
-          timeout 180 adb wait-for-device || true
+            adb exec-out screencap -p > ci-out/screenshot.png
+            adb logcat -d > ci-out/logcat.txt || true
+            adb shell dumpsys activity activities > ci-out/activities.txt || true
 
-          BOOTED=0
-          for i in $(seq 1 90); do
-            if ! kill -0 "$EPID" 2>/dev/null; then echo "EMULATOR_PROCESS_EXITED"; break; fi
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then BOOTED=1; break; fi
-            sleep 5
-          done
-          echo "BOOTED=$BOOTED"
-          adb shell getprop ro.build.version.sdk || true
-          if [ "$BOOTED" != "1" ]; then
-            tail -60 ci-out/emulator.log || true
-            exit 1
-          fi
-          sleep 5
-          adb shell input keyevent 82 || true
-
-          PKG=eg.masaad.app.debug
-          APK=""
-          for f in $(ls app/build/outputs/apk/debug/*.apk 2>/dev/null); do
-            echo "trying $f"
-            if adb install -r -t "$f"; then APK="$f"; break; fi
-          done
-          if [ -z "$APK" ]; then echo "NO_APK_INSTALLED"; exit 1; fi
-          echo "INSTALLED=$APK"
-
-          adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
-          sleep 25
-
-          adb exec-out screencap -p > ci-out/screenshot.png
-          adb logcat -d > ci-out/logcat.txt || true
-          adb shell dumpsys activity activities > ci-out/activities.txt || true
-
-          PID=$(adb shell pidof "$PKG" | tr -d '\r')
-          echo "PID=$PID"
-          if [ -z "$PID" ]; then
-            echo "APP_NOT_RUNNING"
-            grep -n -A 40 -E "FATAL EXCEPTION|AndroidRuntime" ci-out/logcat.txt || true
-            exit 1
-          fi
+            PID=$(adb shell pidof "$PKG" | tr -d '\r')
+            echo "PID=$PID"
+            if [ -z "$PID" ]; then
+              echo "APP_NOT_RUNNING"
+              grep -n -A 40 -E "FATAL EXCEPTION|AndroidRuntime" ci-out/logcat.txt || true
+              exit 1
+            fi
 
       - name: Upload APK
         if: always()
