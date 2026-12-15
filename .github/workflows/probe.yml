@@ -124,6 +124,36 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+
+      - name: 3b) بناء رمزي (محتاجه للفحص)
+        run: |
+          ./gradlew --no-daemon --stacktrace assembleDebug
+          ls -l app/build/outputs/apk/debug/ | head
+
+      - name: 4) lint → SARIF؟ (اختبار حقيقي على المشروع)
+        continue-on-error: true
+        run: |
+          set -x
+          ./gradlew --no-daemon :app:lintDebug 2>&1 | tail -30 || true
+          echo "===== أي ملفات sarif في شجرة البناء ====="
+          find app/build -iname '*.sarif' -o -iname 'lint-results*' 2>/dev/null | head -20
+          echo "===== محتوى مجلد تقارير lint ====="
+          ls -la app/build/reports/ 2>/dev/null | head -20
+          echo "===== هل فيه خاصية sarif في AGP؟ ====="
+          ./gradlew --no-daemon :app:properties 2>/dev/null | grep -i sarif | head -10 || echo "مفيش sarif في properties"
+          echo "===== تجربة الخاصية صريحة ====="
+          ./gradlew --no-daemon :app:lintDebug -Plint.sarifOutput=/tmp/lint.sarif 2>&1 | tail -15 || true
+          ls -l /tmp/lint.sarif 2>/dev/null || echo "NO_SARIF_FROM_PROPERTY"
+
+      - name: 5) apkanalyzer لحجم الـAPK
+        continue-on-error: true
+        run: |
+          set -x
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "apk=$APK"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" apk file-size "$APK" ||           apkanalyzer apk file-size "$APK" || echo "APKANALYZER_FAILED"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" apk summary "$APK" 2>/dev/null || true
+
       - name: رفع النواتج
         if: always()
         uses: actions/upload-artifact@v4
