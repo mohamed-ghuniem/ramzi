@@ -142,3 +142,14 @@ can open pull requests against the repository and compromise the environment.»
 
 رنر على تليفون + مستودع عام = تركيبة مش آمنة من غير بوابات. البديل: Firebase Test Lab،
 أو مستودع خاص لو المطلوب إن الرنر يبقى على تليفونه.
+
+## الإصدارات مقفولة (release immutability)
+
+اتفعّلت من Settings → Releases → «Enable release immutability». معناها: أصول أي إصدار **جديد**
+مش هينفع تتعدل أو تتشال، والتاج مش هيتحرك ولا يتمسح، وجيت هاب بيطلّع شهادة توقيع (Sigstore)
+تقدر تتأكد منها بـ`gh release verify <tag>` و`gh release verify-asset <tag> <path>`.
+
+ده بيكمّل سلسلة التحديث الذاتي: الـ`sha256` في `latest.json` بيثبت إن الملف هو اللي نشرناه،
+والقفل بيثبت إن اللي نشرناه مستحيل يتغير بعد كده.
+
+**ملحوظة:** القفل بيسري على الإصدارات الجديدة بس. `v2.0.1` اللي اتنشر قبل التفعيل بيفضل قابل للتعديل.
