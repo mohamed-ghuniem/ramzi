@@ -1,0 +1,88 @@
+# إصدار: بيعمل Release فيه APK بلينك مباشر يتفتح من كروم على التليفون.
+# اللينك الثابت: /releases/latest/download/ramzi-debug.apk
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'اسم الإصدار (مثال v2.0.1)'
+        required: true
+        default: 'v2.0.1'
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: بناء ونشر الإصدار
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK 36
+        run: |
+          set -e
+          SDKM=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      # مفتاح الديبج من الأسرار، عشان كل إصدار يحدّث اللي قبله على التليفون.
+      - name: مفتاح الديبج الثابت
+        env:
+          KEY_B64: ${{ secrets.RAMZI_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$KEY_B64" ]; then
+            printf '%s' "$KEY_B64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "استخدمنا المفتاح الثابت من الأسرار"
+          else
+            echo "::warning::سر RAMZI_DEBUG_KEYSTORE_B64 مش موجود — التوقيع هيتغير كل بناء"
+          fi
+
+      - name: بناء debug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: تجهيز الملف
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" ramzi-debug.apk
+          ls -l ramzi-debug.apk
+          sha256sum ramzi-debug.apk | tee ramzi-debug.apk.sha256
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs ramzi-debug.apk | grep -i 'SHA-256' | tee signing.txt
+
+      - name: إثبات المصدر (attestation)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ramzi-debug.apk
+
+      - name: نشر الإصدار
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -e
+          NOTES="بناء آلي من $SHA. الـAPK ده نسخة debug (حزمة eg.masaad.app.debug)."
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" ramzi-debug.apk ramzi-debug.apk.sha256 --clobber
+          else
+            gh release create "$TAG" ramzi-debug.apk ramzi-debug.apk.sha256 \
+              --title "رمزي $TAG" --notes "$NOTES" --target main
+          fi
+          gh release view "$TAG" --json url,assets --jq '{url, assets: [.assets[].name]}'
