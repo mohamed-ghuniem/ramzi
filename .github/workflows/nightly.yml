@@ -1,0 +1,15 @@
+# بناء كامل كل ليلة — بيمسك أي كسر جه من تغيير في الاعتماديات مش من كودنا.
+name: nightly
+
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    name: بناء كامل
+    uses: ./.github/workflows/build.yml
