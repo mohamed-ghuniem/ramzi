@@ -5,12 +5,20 @@ name: build
 on:
   push:
     branches: [main]
+    # تغيير في المستندات بس مش محتاج يحرق بناء أندرويد كامل
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
   workflow_call:
 
+# دفعة جديدة على نفس الفرع بتلغي الرن القديم بدل ما يتراكموا
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
