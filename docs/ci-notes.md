@@ -105,3 +105,40 @@ steps:
 - **20 جوب متزامن** على خطة Free للرنرات المستضافة (منهم 5 ماك كحد أقصى). الرقم للخطة كلها مش للمستودع.
 - **Releases**: 1000 أصل في الإصدار الواحد، وكل ملف أقل من **2 جيجا**، ومفيش حد لحجم الإصدار الكلي
   ولا لاستهلاك النطاق. الأصول بتتنزّل من غير تسجيل دخول على المستودعات العامة.
+
+## رنر على تليفون أندرويد — ليه مش على مستودع عام
+
+فيه مسارين موثّقين، والاتنين من غير روت:
+
+- `m96-chan/DroidRunner` — APK بيشغّل رنر مستضاف على الجهاز نفسه، أندرويد 9+ / arm64، من غير Termux.
+- `mission-kit/mini-runner` — Termux + `proot-distro` أوبونتو بيشغّل `actions-runner` لينكس arm64 الرسمي.
+  الـproot مش اختياري: ملفات الرنر glibc ولينكر أندرويد bionic، فمش بتقلع على طول.
+
+### الخطر الحقيقي
+
+توثيق جيت هاب نفسه بيقول:
+«self-hosted runners should almost never be used for public repositories on GitHub, because any user
+can open pull requests against the repository and compromise the environment.»
+مستودعنا عام، يعني أي حد يعمل fork ويعمل PR ممكن يوصل لكود بيشتغل على تليفون البيت.
+
+### الإعداد اللي بيقلل الخطر: Settings → Actions → General
+
+القسم اسمه «Approval for running fork pull request workflows from contributors»، وفيه تلات اختيارات:
+
+1. Require approval for first-time contributors who are new to GitHub
+2. Require approval for first-time contributors ← **ده المتسجل عندنا دلوقتي**
+3. Require approval for all external contributors
+
+**التاني مش كفاية**: أول ما يتقبل من مساهم كوميت مرة واحدة، أي PR جديد منه بيشتغل من غير موافقة.
+لو الرنر هيبقى على تليفون، لازم التالت على الأقل، ومحدش يدوس موافقة على PR مش مفهوم.
+
+### هل ينفع نمنع الرنر من استقبال PR؟
+
+مفيش فلتر أحداث على الرنر نفسه: بياخد أي جوب الـworkflow يبعتهوله. التحكم الحقيقي في `on:` بتاع
+الـworkflow — خلي الجوب اللي على الرنر في workflow بيتشغّل بـ`workflow_dispatch` و`push` على `main`
+بس، وماتحطش `pull_request` فيه. مجموعات الرنرات (runner groups) بتحدد المستودعات، مش الأحداث.
+
+### الحكم
+
+رنر على تليفون + مستودع عام = تركيبة مش آمنة من غير بوابات. البديل: Firebase Test Lab،
+أو مستودع خاص لو المطلوب إن الرنر يبقى على تليفونه.
