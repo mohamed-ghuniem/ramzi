@@ -82,6 +82,9 @@ jobs:
     name: تيستات الوحدة (Robolectric، JDK 21)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -114,6 +117,16 @@ jobs:
           name: unit-test-reports
           path: app/build/reports/tests/**
           if-no-files-found: warn
+
+      # التيست الفاشل بيبان باسمه في ملخص الرن، مش محتاج حد يفتح اللوج من تليفونه
+      - name: نتائج التيستات في الشاشة
+        if: always()
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
+        with:
+          name: unit tests
+          path: 'app/build/test-results/testDebugUnitTest/*.xml'
+          reporter: java-junit
+          fail-on-error: false
 
   zizmor:
     name: فحص الـworkflows (zizmor)
