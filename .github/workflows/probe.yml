@@ -1,0 +1,104 @@
+# مسح قياسات: مواصفات الرنر، هل الرنر يشغّل موديل بنفسه، وتوقيت Whisper الحقيقي.
+# فرع probe، يدوي بس. مش على main ومش بيتمرج.
+name: probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: قياسات الرنر
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1) مواصفات الرنر
+        run: |
+          echo "===== RUNNER SPECS ====="
+          echo "cores=$(nproc)"
+          echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          echo "runner=${RUNNER_NAME:-unknown} os=${RUNNER_OS:-unknown} arch=${RUNNER_ARCH:-unknown}"
+          lscpu | sed -n '1,25p'
+          echo "--- memory ---"
+          free -h
+          echo "--- disk / ---"
+          df -h /
+          echo "--- kernel ---"
+          uname -a
+
+      - name: 2a) بناء llama.cpp
+        run: |
+          set -x
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake build-essential curl
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
+          cd /tmp/llama.cpp
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j"$(nproc)" --target llama-cli llama-bench
+          ls -l build/bin/ | head -20
+          ./build/bin/llama-cli --version || true
+
+      - name: 2b) موديل صغير محلي
+        run: |
+          set -e
+          mkdir -p /tmp/models
+          URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          curl -fL --retry 2 -o /tmp/models/qwen.gguf "$URL"
+          ls -lh /tmp/models/qwen.gguf
+
+      - name: 2c) تشغيل الموديل وقياسه
+        run: |
+          set -x
+          cd /tmp/llama.cpp
+          START=$(date +%s%N)
+          ./build/bin/llama-cli -m /tmp/models/qwen.gguf \
+            -p "اكتبلي جملة واحدة بالمصري عن الصلاة الجاية." \
+            -n 64 -t "$(nproc)" --temp 0.7 -no-cnv \
+            > /tmp/llama-out.txt 2> /tmp/llama-err.txt
+          END=$(date +%s%N)
+          echo "===== WALL ====="
+          echo "wall_ms=$(( (END-START)/1000000 ))"
+          echo "===== OUTPUT TEXT ====="
+          cat /tmp/llama-out.txt
+          echo "===== PERF LINES ====="
+          grep -i -E "eval time|tokens per second|load time|llama_perf" /tmp/llama-err.txt || tail -40 /tmp/llama-err.txt
+
+      - name: 2d) llama-bench
+        continue-on-error: true
+        run: |
+          cd /tmp/llama.cpp
+          ./build/bin/llama-bench -m /tmp/models/qwen.gguf -t "$(nproc)" -n 64 -p 32 2>&1 | tail -20
+
+      - name: 3) توقيت Whisper على مدة معروفة
+        run: |
+          set -e
+          sudo apt-get install -y -qq ffmpeg espeak-ng
+          mkdir -p /tmp/w
+          espeak-ng -v ar -s 150 -w /tmp/w/speech.wav "ذكرني أدفع فاتورة النت بكرة الصبح وعايز أعرف مواعيد الصلاة النهاردة في بلبيس"
+          DUR=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 /tmp/w/speech.wav)
+          echo "audio_seconds=$DUR"
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet openai-whisper
+          T0=$(date +%s%N)
+          whisper /tmp/w/speech.wav --model tiny --language ar --task transcribe --output_dir /tmp/w --output_format srt
+          T1=$(date +%s%N)
+          EL=$(( T1-T0 ))
+          echo "===== WHISPER TIMING ====="
+          awk -v e="$EL" -v d="$DUR" 'BEGIN { s=e/1000000000; printf "elapsed_seconds=%.2f\naudio_seconds=%.2f\nrealtime_factor=%.3f\n", s, d, (d>0? s/d : 0) }'
+          echo "--- transcript ---"
+          cat /tmp/w/speech.srt
+
+      - name: رفع النواتج
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-out
+          path: |
+            /tmp/llama-out.txt
+            /tmp/llama-err.txt
+            /tmp/w/
+          if-no-files-found: warn
