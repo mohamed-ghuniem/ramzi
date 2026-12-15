@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رمزي — آخر نسخة</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    background: linear-gradient(180deg, #0b2545 0%, #1d4e89 55%, #e9b44c 100%);
+    color: #fff; padding: 24px;
+  }
+  main { width: 100%; max-width: 460px; }
+  h1 { font-size: 2rem; margin: 0 0 4px; }
+  .sub { opacity: .85; margin: 0 0 28px; font-size: .95rem; }
+  a.get {
+    display: block; text-align: center; text-decoration: none;
+    background: #e9b44c; color: #0b2545; font-weight: 700; font-size: 1.15rem;
+    padding: 20px 16px; border-radius: 16px; box-shadow: 0 10px 24px rgba(0,0,0,.25);
+  }
+  a.get small { display: block; font-weight: 400; font-size: .8rem; margin-top: 6px; opacity: .75; }
+  .note {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 14px; padding: 14px 16px; margin-top: 18px; font-size: .88rem; line-height: 1.7;
+  }
+  ul { list-style: none; padding: 0; margin: 22px 0 0; }
+  li { margin-bottom: 10px; }
+  li a { color: #fff; opacity: .9; text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,.5); }
+  footer { margin-top: 28px; font-size: .78rem; opacity: .6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>رمزي</h1>
+  <p class="sub">آخر نسخة مبنية آليًا من جيت هاب.</p>
+
+  <a class="get" href="https://github.com/mohamed-ghuniem/ramzi/releases/latest/download/ramzi-debug.apk">
+    نزّل آخر نسخة (APK)
+    <small>لينك مباشر — يفتح من كروم على التليفون</small>
+  </a>
+
+  <div class="note">
+    الملف ده نسخة <strong>debug</strong>، حزمتها <code>eg.masaad.app.debug</code>،
+    فبتتسطّب جنب النسخة الأساسية مش فوقها.
+    لو التسطيب قال «التطبيق مش متسطّب»، امسح النسخة القديمة الأول.
+  </div>
+
+  <ul>
+    <li><a href="https://github.com/mohamed-ghuniem/ramzi/releases">كل الإصدارات</a></li>
+    <li><a href="https://github.com/mohamed-ghuniem/ramzi/actions">حالة البناء والاختبارات</a></li>
+    <li><a href="https://github.com/mohamed-ghuniem/ramzi">الكود</a></li>
+  </ul>
+
+  <footer>الصفحة دي بتتحدّث لوحدها مع كل إصدار.</footer>
+</main>
+</body>
+</html>
