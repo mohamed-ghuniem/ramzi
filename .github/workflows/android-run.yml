@@ -1,0 +1,121 @@
+# تشغيل رمزي على محاكي arm64 حقيقي — نفس معمارية تليفون محمد.
+# يدوي بس، عشان مايستهلكش دقايق على الفاضي.
+name: android-run-arm64
+
+on:
+  workflow_dispatch:
+    inputs:
+      api-level:
+        description: 'مستوى أندرويد للمحاكي'
+        required: false
+        default: '36'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: تشغيل رمزي على محاكي arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: الرنر ده إيه
+        run: |
+          uname -m
+          nproc
+          free -g | head -2
+          ls -l /dev/kvm || echo NO_DEV_KVM
+          grep -c -E 'vmx|svm' /proc/cpuinfo || true
+
+      # رنرات arm مش فيها Android SDK، فبننزّله بإيدينا.
+      - name: Android cmdline-tools
+        run: |
+          set -e
+          export ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          for b in 13114758 12700392 11076708; do
+            if curl -fsSLo /tmp/clt.zip "https://dl.google.com/android/repository/commandlinetools-linux-${b}_latest.zip"; then
+              echo "cmdline-tools build $b"
+              break
+            fi
+          done
+          test -s /tmp/clt.zip
+          unzip -q /tmp/clt.zip -d "$ANDROID_HOME/cmdline-tools"
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          {
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_HOME"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$ANDROID_HOME/cmdline-tools/latest/bin"
+            echo "$ANDROID_HOME/platform-tools"
+            echo "$ANDROID_HOME/emulator"
+          } >> "$GITHUB_PATH"
+
+      - name: SDK + صورة نظام arm64
+        run: |
+          set -e
+          API="${{ inputs.api-level }}"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-$API" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-$API;google_apis;arm64-v8a"
+          sdkmanager --list_installed | head -20
+
+      - name: بناء الـAPK
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm || echo NO_DEV_KVM
+
+      - name: AVD
+        run: |
+          API="${{ inputs.api-level }}"
+          echo no | avdmanager create avd -n ramzi -k "system-images;android-$API;google_apis;arm64-v8a" -d pixel_6 --force
+          avdmanager list avd
+
+      - name: قلع المحاكي
+        run: |
+          set -x
+          ACCEL="-no-accel"
+          if [ -e /dev/kvm ]; then ACCEL="-accel on"; fi
+          nohup "$ANDROID_HOME/emulator/emulator" -avd ramzi -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect $ACCEL -no-snapshot -no-metrics > /tmp/emu.log 2>&1 &
+          adb start-server
+          BOOTED=0
+          for i in $(seq 1 90); do
+            sleep 10
+            B=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            if [ "$B" = "1" ]; then echo "BOOTED_AFTER=$((i*10))s"; BOOTED=1; break; fi
+          done
+          adb devices -l
+          tail -60 /tmp/emu.log || true
+          if [ "$BOOTED" != "1" ]; then echo "EMULATOR_NEVER_BOOTED"; exit 1; fi
+
+      - name: تركيب وفتح وتصوير
+        run: bash ci/launch.sh
+
+      - name: رفع الصورة والسجل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramzi-arm64-proof
+          path: |
+            ci-out/
+            /tmp/emu.log
+          if-no-files-found: warn
