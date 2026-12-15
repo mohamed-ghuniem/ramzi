@@ -1,0 +1,68 @@
+# إثبات إن جيت هاب بيشغّل ffmpeg وWhisper على السيرفر:
+# مونتاج، تفريغ صوت عربي، وترجمة — كله من غير تليفون محمد.
+name: media
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  media:
+    name: ffmpeg + Whisper على السيرفر
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: تنزيل الأدوات
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          ffmpeg -version | head -2
+          espeak-ng --version
+
+      - name: مونتاج بسيط
+        run: |
+          set -e
+          mkdir -p media-out
+          ffmpeg -y -f lavfi -i "color=c=0x0b2545:s=720x1280:d=2" -frames:v 1 media-out/a.png
+          ffmpeg -y -f lavfi -i "color=c=0x1d4e89:s=720x1280:d=2" -frames:v 1 media-out/b.png
+          ffmpeg -y -f lavfi -i "color=c=0xe9b44c:s=720x1280:d=2" -frames:v 1 media-out/c.png
+          ffmpeg -y -i media-out/a.png -i media-out/b.png -i media-out/c.png \
+            -filter_complex "[0:v][1:v][2:v]concat=n=3:v=1:a=0,fade=t=in:st=0:d=0.5" \
+            -pix_fmt yuv420p media-out/montage.mp4
+          ffprobe -v error -show_entries format=duration -of default=nw=1 media-out/montage.mp4
+
+      - name: كلام عربي يتفرّغ
+        run: |
+          set -e
+          if espeak-ng -v ar -s 150 -w media-out/speech.wav "ذكرني أدفع فاتورة النت بكرة الصبح"; then
+            echo "VOICE=ar" | tee media-out/voice.txt
+          else
+            espeak-ng -v en -s 150 -w media-out/speech.wav "remind me to pay the internet bill tomorrow morning"
+            echo "VOICE=en" | tee media-out/voice.txt
+          fi
+          ffprobe -v error -show_entries format=duration -of default=nw=1 media-out/speech.wav
+
+      - name: Whisper
+        run: |
+          set -e
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet openai-whisper
+          whisper --version
+          whisper media-out/speech.wav --model tiny --language ar --task transcribe \
+            --output_dir media-out --output_format srt
+          whisper media-out/speech.wav --model tiny --language ar --task translate \
+            --output_dir media-out/translate --output_format srt
+          echo "=== تفريغ ==="; cat media-out/speech.srt
+          echo "=== ترجمة ==="; cat media-out/translate/speech.srt
+
+      - name: رفع النواتج
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-proof
+          path: media-out/
+          if-no-files-found: warn
