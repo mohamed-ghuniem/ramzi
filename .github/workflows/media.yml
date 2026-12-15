@@ -51,7 +51,7 @@ jobs:
           set -e
           python3 -m pip install --quiet --upgrade pip
           python3 -m pip install --quiet openai-whisper
-          whisper --version
+          whisper --help | head -3
           whisper media-out/speech.wav --model tiny --language ar --task transcribe \
             --output_dir media-out --output_format srt
           whisper media-out/speech.wav --model tiny --language ar --task translate \
