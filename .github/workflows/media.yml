@@ -5,6 +5,10 @@ name: media
 on:
   workflow_dispatch:
 
+concurrency:
+  group: media-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
