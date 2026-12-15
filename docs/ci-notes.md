@@ -153,3 +153,49 @@ can open pull requests against the repository and compromise the environment.»
 والقفل بيثبت إن اللي نشرناه مستحيل يتغير بعد كده.
 
 **ملحوظة:** القفل بيسري على الإصدارات الجديدة بس. `v2.0.1` اللي اتنشر قبل التفعيل بيفضل قابل للتعديل.
+
+## عقد التحديث الذاتي (latest.json) — نسخة 2
+
+**رقم واحد بس للنسخة، ومقروء من الـAPK نفسه.** `versionCode` في `latest.json` بيتقرا من الـAPK
+بـ`aapt2 dump badging` بعد البناء، مش من الكود. يعني مستحيل يخالف اللي جوه الملف.
+
+**إزاي الرقم بيكبر لوحده:** `RAMZI_VERSION_CODE = VERSION_CODE_BASE + github.run_number`،
+والـ`VERSION_CODE_BASE` في أول `release.yml` (دلوقتي 1000). الـworkflow بيختم الرقم جوه الـAPK،
+وبعدين بيتأكد إن اللي جوه الـAPK = المتوقع، ولو مش كده **البناء بيفشل** بدل ما ينشر رقم غلط.
+
+عشان ده يشتغل، `app/build.gradle.kts` لازم يقرا المتغير:
+
+```kotlin
+versionCode = System.getenv("RAMZI_VERSION_CODE")?.toIntOrNull() ?: 8
+```
+
+**مهم:** لو المهندس رجّع السطر ده لـ`versionCode = 8`، الـrelease هيفشل بخطأ واضح
+(«رقم النسخة جوه الـAPK هو 8 والمتوقع 1002»). ده مقصود، مش عيب.
+
+### الحقول
+
+| حقل | معناه |
+|---|---|
+| `versionCode` | **الرقم الوحيد اللي التطبيق يقارن بيه** `PackageInfo.versionCode`. مقروء من الـAPK. |
+| `versionName` | من الـAPK نفسه. |
+| `apkPackageName` | حزمة الـAPK اللي اتنشرت فعلًا (`eg.masaad.app.debug`). **مش** حزمة التطبيق المثبت لو كان release. |
+| `sha256` | بصمة الملف. **بوابة التسطيب**: لو مش مطابقة، مفيش تسطيب. |
+| `signatureSha256` | بصمة شهادة توقيع الـAPK. تأكد إنها نفس شهادة النسخة المثبتة قبل التسطيب. |
+| `sizeBytes`, `apkAssetName`, `apkUrl`, `tag`, `publishedAt` | بيانات النشر. |
+| `minSupportedVersionCode` | أقل `versionCode` مسموح. أقل من كده = تحديث إجباري. |
+| `buildRunNumber` | رقم الرن، للتتبّع بس. **مش رقم نسخة، وممنوع يتقارن بيه.** |
+| `notesAr`, `notesFromCommits` | كلام الإصدار. |
+
+### خطوات التطبيق (بالترتيب)
+
+1. اقرا `latest.json`.
+2. لو `versionCode` <= `PackageInfo.versionCode` → مفيش تحديث، خلاص.
+3. نزّل `apkUrl`.
+4. اتأكد إن `sha256` مطابق. مش مطابق → ارفض الملف وارجع للـReleases API.
+5. اتأكد إن `apkPackageName` و`signatureSha256` بتوع الملف اللي نزّلته.
+6. بس بعد كده سلّمه لـ`PackageInstaller`.
+
+**الحزمة:** الـAPK المنشور حاليًا نسخة debug بحزمة `eg.masaad.app.debug`. تطبيق شغال بحزمة
+`eg.masaad.app` (نسخة release) **مايقارنش نفسه بالمانيفست ده** — يتحقق من حزمة الـAPK وتوقيعه
+بعد التنزيل بدل ما يثق في الحقل. لما يبقى فيه keystore في الأسرار، نفس الـworkflow ينشر نسخة
+release ويتغير الحقل لوحده.
