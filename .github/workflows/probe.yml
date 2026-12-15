@@ -1,5 +1,5 @@
 # مسح قياسات: مواصفات الرنر، هل الرنر يشغّل موديل بنفسه، وتوقيت Whisper الحقيقي.
-# فرع probe، يدوي بس. مش على main ومش بيتمرج.
+# فرع probe، مش على main ومش بيتمرج.
 name: probe
 
 on:
@@ -20,17 +20,18 @@ jobs:
 
       - name: 1) مواصفات الرنر
         run: |
-          echo "===== RUNNER SPECS ====="
-          echo "cores=$(nproc)"
-          echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
-          echo "runner=${RUNNER_NAME:-unknown} os=${RUNNER_OS:-unknown} arch=${RUNNER_ARCH:-unknown}"
-          lscpu | sed -n '1,25p'
-          echo "--- memory ---"
-          free -h
-          echo "--- disk / ---"
-          df -h /
-          echo "--- kernel ---"
-          uname -a
+          {
+            echo "## مواصفات الرنر"
+            echo '```'
+            echo "cores=$(nproc)"
+            echo "image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+            echo "runner=${RUNNER_NAME:-unknown} os=${RUNNER_OS:-unknown} arch=${RUNNER_ARCH:-unknown}"
+            lscpu | sed -n '1,20p'
+            free -h
+            df -h /
+            uname -a
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 2a) بناء llama.cpp
         run: |
@@ -39,10 +40,13 @@ jobs:
           sudo apt-get install -y -qq cmake build-essential curl
           git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
           cd /tmp/llama.cpp
-          cmake -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --config Release -j"$(nproc)" --target llama-cli llama-bench
+          cmake -B build -DCMAKE_BUILD_TYPE=Release > /tmp/cmake.log 2>&1 || { tail -30 /tmp/cmake.log; exit 1; }
+          cmake --build build --config Release -j"$(nproc)" --target llama-cli llama-bench > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
           ls -l build/bin/ | head -20
-          ./build/bin/llama-cli --version || true
+          echo "## llama.cpp" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          ./build/bin/llama-cli --version 2>&1 | head -3 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: 2b) موديل صغير محلي
         run: |
@@ -51,29 +55,48 @@ jobs:
           URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
           curl -fL --retry 2 -o /tmp/models/qwen.gguf "$URL"
           ls -lh /tmp/models/qwen.gguf
+          echo "model_bytes=$(stat -c %s /tmp/models/qwen.gguf)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 2c) تشغيل الموديل وقياسه
+        continue-on-error: true
         run: |
-          set -x
           cd /tmp/llama.cpp
-          START=$(date +%s%N)
-          ./build/bin/llama-cli -m /tmp/models/qwen.gguf \
-            -p "اكتبلي جملة واحدة بالمصري عن الصلاة الجاية." \
-            -n 64 -t "$(nproc)" --temp 0.7 -no-cnv \
-            > /tmp/llama-out.txt 2> /tmp/llama-err.txt
-          END=$(date +%s%N)
-          echo "===== WALL ====="
-          echo "wall_ms=$(( (END-START)/1000000 ))"
-          echo "===== OUTPUT TEXT ====="
-          cat /tmp/llama-out.txt
-          echo "===== PERF LINES ====="
-          grep -i -E "eval time|tokens per second|load time|llama_perf" /tmp/llama-err.txt || tail -40 /tmp/llama-err.txt
+          echo "===== llama-cli flags ====="
+          ./build/bin/llama-cli --help 2>&1 | sed -n '1,40p'
+          PROMPT="اكتبلي جملة واحدة بالمصري عن الصلاة الجاية."
+          run_one() {
+            local tag="$1"; shift
+            echo "===== TRY $tag ====="
+            START=$(date +%s%N)
+            set +e
+            ./build/bin/llama-cli -m /tmp/models/qwen.gguf -p "$PROMPT" -n 64 -t "$(nproc)" --temp 0.7 "$@" < /dev/null > /tmp/llama-out.txt 2> /tmp/llama-err.txt
+            RC=$?
+            set -e
+            END=$(date +%s%N)
+            echo "rc=$RC wall_ms=$(( (END-START)/1000000 ))"
+            echo "----- output -----"; cat /tmp/llama-out.txt
+            echo "----- stderr tail -----"; tail -25 /tmp/llama-err.txt
+            return $RC
+          }
+          set -e
+          run_one "no-cnv" -no-cnv || run_one "plain"
+          echo "===== PERF ====="
+          grep -i -E "eval time|tokens per second|load time" /tmp/llama-err.txt || true
+          {
+            echo "## الموديل المحلي"
+            echo '```'
+            grep -i -E "eval time|tokens per second|load time" /tmp/llama-err.txt || echo "no perf lines"
+            echo "--- output ---"
+            cat /tmp/llama-out.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 2d) llama-bench
         continue-on-error: true
         run: |
           cd /tmp/llama.cpp
-          ./build/bin/llama-bench -m /tmp/models/qwen.gguf -t "$(nproc)" -n 64 -p 32 2>&1 | tail -20
+          ./build/bin/llama-bench -m /tmp/models/qwen.gguf -t "$(nproc)" -n 64 -p 32 2>&1 | tee /tmp/bench.txt | tail -20
+          { echo "## llama-bench"; echo '```'; tail -12 /tmp/bench.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 3) توقيت Whisper على مدة معروفة
         run: |
@@ -90,9 +113,16 @@ jobs:
           T1=$(date +%s%N)
           EL=$(( T1-T0 ))
           echo "===== WHISPER TIMING ====="
-          awk -v e="$EL" -v d="$DUR" 'BEGIN { s=e/1000000000; printf "elapsed_seconds=%.2f\naudio_seconds=%.2f\nrealtime_factor=%.3f\n", s, d, (d>0? s/d : 0) }'
-          echo "--- transcript ---"
+          awk -v e="$EL" -v d="$DUR" 'BEGIN { s=e/1000000000; printf "elapsed_seconds=%.2f\naudio_seconds=%.2f\nrealtime_factor=%.3f\n", s, d, (d>0? s/d : 0) }' | tee /tmp/whisper-timing.txt
           cat /tmp/w/speech.srt
+          {
+            echo "## Whisper tiny على وحدة المعالجة دي"
+            echo '```'
+            cat /tmp/whisper-timing.txt
+            echo "--- transcript ---"
+            cat /tmp/w/speech.srt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: رفع النواتج
         if: always()
@@ -102,5 +132,7 @@ jobs:
           path: |
             /tmp/llama-out.txt
             /tmp/llama-err.txt
+            /tmp/bench.txt
+            /tmp/whisper-timing.txt
             /tmp/w/
           if-no-files-found: warn
