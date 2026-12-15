@@ -4,11 +4,19 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    labels: [dependencies]
+    # موقّف مؤقتًا: ١٠ PRs كانت بتبني ٢٠ رن على كل دفعة لـmain وبتجوّع الطابور.
+    # يترجع لـ5 لما build.yml يبقى أخضر على main.
+    open-pull-requests-limit: 0
+    groups:
+      gradle-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
-    labels: [dependencies, ci]
+    open-pull-requests-limit: 0
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
