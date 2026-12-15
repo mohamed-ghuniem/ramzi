@@ -157,5 +157,7 @@ jobs:
           sarif_file: zizmor.sarif
           category: zizmor
 
-      - name: zizmor (يفشل لو فيه خطأ)
-        run: zizmor --format plain .github/workflows/
+      # البوابة بتفشل على medium وطالع. الـlow بيفضل يظهر في code scanning
+      # من غير ما يوقف الدمج، وإلا كل ملاحظة أسلوب بتبقى عقبة.
+      - name: zizmor (يفشل على medium وطالع)
+        run: zizmor --format plain --min-severity=medium .github/workflows/
