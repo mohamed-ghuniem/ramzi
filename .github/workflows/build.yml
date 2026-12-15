@@ -1,0 +1,104 @@
+# بناء رمزي: APK + تيستات الوحدة، على كل دفعة وعلى كل طلب دمج.
+# الـAPK بيتطلع كـartifact، ولو أي تيست وقع الـworkflow كله بيبقى أحمر.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: بناء الـAPK (JDK 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK 36
+        run: |
+          set -e
+          SDKM=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      # مفتاح الديبج ثابت ومحفوظ في المستودع، عشان كل نسخة تصلّح اللي قبلها
+      # بدل ما كل رنر يعمل مفتاح جديد ويبقى التحديث مستحيل.
+      - name: مفتاح الديبج الثابت
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -f ci/debug.keystore.b64 ]; then
+            base64 -d ci/debug.keystore.b64 > "$HOME/.android/debug.keystore"
+            echo "استخدمنا مفتاح المستودع"
+          else
+            echo "::warning::مفيش ci/debug.keystore.b64 — كل بناء هيطلع بتوقيع مختلف"
+          fi
+
+      - name: بناء debug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: بصمة التوقيع
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          ls -l "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -i 'SHA-256' || true
+
+      - name: رفع الـAPK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ramzi-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  tests:
+    name: تيستات الوحدة (Robolectric، JDK 21)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      # Robolectric 4.18 مش بيشتغل على JDK 17، فالجوب ده على 21.
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK 36
+        run: |
+          set -e
+          SDKM=$(command -v sdkmanager || ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: تيستات
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+
+      - name: تقارير التيستات
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: app/build/reports/tests/**
+          if-no-files-found: warn
